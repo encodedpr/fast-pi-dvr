@@ -1,0 +1,13 @@
+# Build outputs
+.build-check/
+*.o
+/security-video-native
+/motion-tracker
+/fastscnn-scene
+/nanodet-people
+/native-scene
+/*.exe
+
+# Local runtime configuration may contain broker credentials or private topics.
+/settings.conf
+/people-mqtt.conf

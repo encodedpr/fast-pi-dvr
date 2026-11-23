@@ -1,0 +1,44 @@
+CC ?= gcc
+CXX ?= g++
+OPENCV_PKG ?= $(shell pkg-config --exists opencv5 && echo opencv5 || echo opencv4)
+OPENCV_MAJOR := $(shell pkg-config --modversion $(OPENCV_PKG) | cut -d. -f1)
+PKG_CFLAGS := $(shell pkg-config --cflags gio-2.0 $(OPENCV_PKG) libmosquitto json-c)
+PKG_LIBS := $(shell pkg-config --libs gio-2.0 libmosquitto json-c)
+CPPFLAGS += $(PKG_CFLAGS)
+CFLAGS += -O2 -Wall -Wextra -Werror -std=c17
+CXXFLAGS += -O2 -Wall -Wextra -std=c++17
+OPENCV_LIBS := -lopencv_dnn -lopencv_imgcodecs -lopencv_imgproc -lopencv_core
+ifeq ($(OPENCV_MAJOR),5)
+OPENCV_LIBS += -lopencv_geometry
+endif
+LDLIBS += $(PKG_LIBS) $(OPENCV_LIBS) -lz -pthread
+
+all: security-video-native motion-tracker fastscnn-scene nanodet-people
+
+security-video-native: video_composer.o terrain_mapper.o terrain_cache.o person_distance.o video_input.o native_cv.o
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+motion-tracker: motion_tracker.o mqtt.o motion_mqtt.o terrain_mqtt.o person_mqtt.o video_input.o native_cv.o
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+fastscnn-scene: terrain_scene.o
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+nanodet-people: person_finder.o
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+native-scene: native_scene.o terrain_mapper.o
+	$(CC) $(LDFLAGS) -o $@ $^ -lm
+	./$@
+
+video_composer.o video_input.o native_cv.o motion_tracker.o: video_input.h
+video_composer.o terrain_mapper.o terrain_cache.o: terrain_mapper.h
+video_composer.o terrain_cache.o: terrain_cache.h
+video_composer.o person_distance.o: person_distance.h
+motion_tracker.o person_mqtt.o: person_mqtt.h
+motion_tracker.o mqtt.o motion_mqtt.o terrain_mqtt.o person_mqtt.o: mqtt.h
+motion_tracker.o motion_mqtt.o terrain_mqtt.o: motion_mqtt.h terrain_mqtt.h
+
+.PHONY: all clean
+clean:
+	rm -f *.o security-video-native motion-tracker fastscnn-scene nanodet-people native-scene
