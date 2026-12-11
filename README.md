@@ -11,7 +11,9 @@ Video Composer is one module with separate motion, people, and Terrain Mapper wo
 
 ## Source layout
 
-- `video_composer.c` coordinates capture, worker processes, rendering, and the 8095 output stream. `video_input.c` connects to the separate 8090 raw MJPEG service using GIO streams.
+- [`native-compositor/`](native-compositor/README.md) is the maintained portable compositor source for both Windows and Linux. Build artifacts retain the same `source-inputs.json` identity across platforms; versioned `.build-check/` snapshots are provenance and rollback inputs.
+- `native-compositor/video_composer.c` coordinates capture, workers, rendering, and the output stream. Its `video_input.c` connects to the separate raw MJPEG service using GIO streams.
+- Root-level worker sources and existing changes remain available as legacy tools during migration. The root Makefile's compositor target delegates to the common tree; the full common build includes its own model workers and motion service.
 - `motion_tracker.c` runs the motion and people status workers. `motion_mqtt.c`, `terrain_mqtt.c`, and `person_mqtt.c` own each device group's topics and discovery.
 - `mqtt.c` owns the single Mosquitto client shared by motion, terrain, and people.
 - `terrain_mapper.c` owns per-quadrant redraw decisions; `terrain_cache.c` stores only the current scene labels and comparison state.
@@ -25,7 +27,7 @@ Video Composer is one module with separate motion, people, and Terrain Mapper wo
 
 MQTT discovery creates a Motion Tracker device, a People Detector device, and a Terrain Mapper device. The global motion entity remains `binary_sensor.encodedpi_motion`, with one binary sensor per quadrant. People detection has a global sensor, one binary sensor per quadrant, and estimated distance sensors globally and per quadrant.
 
-Motion sensitivity, person confidence sensitivity, and Terrain Mapper redraw sensitivity each have four independent 1–10 settings. Terrain Mapper minimum light is independently adjustable per quadrant from 0–255 grayscale luma. The Video Composer keeps the last segmentation map until that quadrant passes both its change and light thresholds.
+Motion sensitivity and person confidence sensitivity each have four independent 0–10 settings; setting one to 0 disables that detector for that quadrant. Terrain Mapper redraw sensitivity remains 1–10, and minimum light is independently adjustable per quadrant from 0–255 grayscale luma. The Video Composer keeps the last segmentation map until that quadrant passes both its change and light thresholds.
 
 Set `mqtt_enabled=off` in `settings.conf` to stop all MQTT connections and HA updates while leaving the local workers running. Set `enabled=off` in `people-mqtt.conf` to clear and disable only the People Detector HA entities while motion and Terrain Mapper MQTT remain active.
 
@@ -39,13 +41,20 @@ From an MSYS2 UCRT64 terminal, with the UCRT64 binaries on `PATH`, build the mod
 
 ```bash
 export PATH=/ucrt64/bin:/usr/bin:$PATH
-cd "/c/Users/samch/dev-not-work/SecurePi Video Composer"
-make -f Makefile.video-compositor -j2
+cd "/c/Users/samch/dev-not-work/Fast PI DVR"
+make -C native-compositor -f Makefile.video-compositor -j2 all check
 ```
 
 Copy the example settings and People MQTT configuration before starting the runner. The raw stream service must already be running and reachable at its configured host and port.
 
 For Linux, the Makefile selects the installed `opencv4` pkg-config module when `opencv5` is not available.
+
+Common outputs are under `.build-check/native-compositor-windows/` or
+`.build-check/native-compositor-linux/`, rather than replacing retained root
+binaries. Use the executables from that build directory and set the existing
+model/configuration environment overrides to the reviewed root files. An
+explicit relative `BUILD_DIR` selects a separate output directory. The
+[common build guide](native-compositor/README.md) covers manifests and tests.
 
 ## Runtime configuration
 

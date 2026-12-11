@@ -184,7 +184,7 @@ void motion_mqtt_publish_discovery(const MotionMqtt *settings, MqttClient *clien
         snprintf(unique_id, sizeof unique_id, "encodedpi_motion_tracker_sensitivity_q%d", q + 1);
         snprintf(entity_id, sizeof entity_id, "number.encodedpi_motion_sensitivity_q%d", q + 1);
         number(client, settings->discovery_sensitivity[q], name, unique_id, entity_id,
-               settings->sensitivity_command[q], settings->sensitivity_state[q], 1, 10, NULL);
+               settings->sensitivity_command[q], settings->sensitivity_state[q], 0, 10, NULL);
     }
     number(client, settings->discovery_rate, "Motion Update Rate",
            "encodedpi_motion_tracker_update_rate", "number.encodedpi_motion_update_rate",
@@ -208,7 +208,7 @@ MotionMqttCommand motion_mqtt_parse_command(const MotionMqtt *settings,
     if (!update_rate && quadrant < 0) return result;
     char *end = NULL;
     long value = strtol(payload, &end, 10);
-    if (end == payload || *end || value < 1 || value > 10) return result;
+    if (end == payload || *end || value < (update_rate ? 1 : 0) || value > 10) return result;
     return (MotionMqttCommand){update_rate ? MOTION_MQTT_SET_RATE : MOTION_MQTT_SET_SENSITIVITY,
                                quadrant, (int)value};
 }

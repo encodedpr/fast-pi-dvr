@@ -186,7 +186,7 @@ static json_object *number_config(const PersonMqtt *settings, int quadrant) {
     json_object_object_add(config, "default_entity_id", json_object_new_string(entity_id));
     json_object_object_add(config, "command_topic", json_object_new_string(settings->sensitivity_command[quadrant]));
     json_object_object_add(config, "state_topic", json_object_new_string(settings->sensitivity_state[quadrant]));
-    json_object_object_add(config, "min", json_object_new_int(1));
+    json_object_object_add(config, "min", json_object_new_int(0));
     json_object_object_add(config, "max", json_object_new_int(10));
     json_object_object_add(config, "step", json_object_new_int(1));
     json_object_object_add(config, "mode", json_object_new_string("slider"));
@@ -281,7 +281,7 @@ PersonMqttCommand person_mqtt_parse_command(const PersonMqtt *settings,
         if (strcmp(topic, settings->sensitivity_command[q])) continue;
         char *end = NULL;
         long value = strtol(payload, &end, 10);
-        if (end == payload || *end || value < 1 || value > 10) return result;
+        if (end == payload || *end || value < 0 || value > 10) return result;
         return (PersonMqttCommand){PERSON_MQTT_SET_SENSITIVITY, q, (int)value};
     }
     return result;

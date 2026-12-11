@@ -15,8 +15,9 @@ LDLIBS += $(PKG_LIBS) $(OPENCV_LIBS) -lz -pthread
 
 all: security-video-native motion-tracker fastscnn-scene nanodet-people
 
-security-video-native: video_composer.o terrain_mapper.o terrain_cache.o person_distance.o video_input.o native_cv.o
-	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+.PHONY: security-video-native
+security-video-native:
+	$(MAKE) -C native-compositor -f Makefile.video-compositor security-video-native
 
 motion-tracker: motion_tracker.o mqtt.o motion_mqtt.o terrain_mqtt.o person_mqtt.o video_input.o native_cv.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
@@ -25,6 +26,16 @@ fastscnn-scene: terrain_scene.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 nanodet-people: person_finder.o
+	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
+
+check-settings: .build-check/test-settings
+	./.build-check/test-settings
+
+.build-check/test_settings.o: tests/test_settings.c motion_tracker.c video_input.h mqtt.h motion_mqtt.h terrain_mqtt.h person_mqtt.h
+	mkdir -p .build-check
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c tests/test_settings.c -o $@
+
+.build-check/test-settings: .build-check/test_settings.o mqtt.o motion_mqtt.o terrain_mqtt.o person_mqtt.o video_input.o native_cv.o
 	$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
 native-scene: native_scene.o terrain_mapper.o
@@ -39,6 +50,6 @@ motion_tracker.o person_mqtt.o: person_mqtt.h
 motion_tracker.o mqtt.o motion_mqtt.o terrain_mqtt.o person_mqtt.o: mqtt.h
 motion_tracker.o motion_mqtt.o terrain_mqtt.o: motion_mqtt.h terrain_mqtt.h
 
-.PHONY: all clean
+.PHONY: all clean check-settings
 clean:
 	rm -f *.o security-video-native motion-tracker fastscnn-scene nanodet-people native-scene

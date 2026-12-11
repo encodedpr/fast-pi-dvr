@@ -38,45 +38,35 @@ std::array<double,4> person_score_thresholds() {
         if(line.rfind(key,0)!=0) continue;
         char *end=nullptr;
         long level=std::strtol(line.c_str()+key.size(),&end,10);
-        if(end!=line.c_str()+key.size() && !*end && level>=1 && level<=10)
+        if(end!=line.c_str()+key.size() && !*end && level>=0 && level<=10)
             levels[quadrant]=static_cast<int>(level);
     }
     std::array<double,4> thresholds{};
     for(int quadrant=0;quadrant<4;quadrant++) {
         const int level=levels[quadrant];
-        thresholds[quadrant]=level<=5?.50-.05*(level-1):.30-.04*(level-5);
+        thresholds[quadrant]=level==0?0.0:level<=5?.50-.05*(level-1):.30-.04*(level-5);
     }
     return thresholds;
 }
 
-struct PreparedInput { cv::Mat tensor; double scale; int pad_x; int pad_y; };
+struct PreparedInput { cv::Mat tensor; double scale_x; double scale_y; };
 
 PreparedInput prepare(const cv::Mat& image, int input_width, int input_height) {
-    const double scale=std::min(static_cast<double>(input_width)/image.cols,
-                                static_cast<double>(input_height)/image.rows);
-    const int resized_width=std::max(1,static_cast<int>(image.cols*scale));
-    const int resized_height=std::max(1,static_cast<int>(image.rows*scale));
-    const int pad_x=(input_width-resized_width)/2, pad_y=(input_height-resized_height)/2;
     cv::Mat resized;
-    cv::resize(image,resized,cv::Size(resized_width,resized_height),0,0,cv::INTER_LINEAR);
+    cv::resize(image,resized,cv::Size(input_width,input_height),0,0,cv::INTER_LINEAR);
     const int shape[]={1,3,input_height,input_width};
     cv::Mat input(4,shape,CV_32F);
     constexpr double mean[]={103.53,116.28,123.675}, sd[]={57.375,57.12,58.395};
     for(int y=0;y<input_height;++y) {
         for(int c=0;c<3;++c) {
             float *dst=input.ptr<float>(0,c,y);
-            std::fill(dst,dst+input_width,static_cast<float>((0-mean[c])/sd[c]));
-        }
-    }
-    for(int y=0;y<resized_height;++y) {
-        for(int c=0;c<3;++c) {
-            float *dst=input.ptr<float>(0,c,y+pad_y)+pad_x;
-            for(int x=0;x<resized_width;++x) {
+            for(int x=0;x<input_width;++x) {
                 dst[x]=static_cast<float>((resized.ptr<cv::Vec3b>(y)[x][c]-mean[c])/sd[c]);
             }
         }
     }
-    return {input,scale,pad_x,pad_y};
+    return {input,static_cast<double>(input_width)/image.cols,
+                  static_cast<double>(input_height)/image.rows};
 }
 
 double iou(const Box& a,const Box& b) {
@@ -118,7 +108,7 @@ Boxes infer(cv::dnn::Net& net,const cv::Mat& frame,cv::Rect area,double cutoff,
                 double total=0,weighted=0;
                 for(int k=0;k<8;++k){double e=std::exp(reg[k]-peak);total+=e;weighted+=k*e;}
                 double coord=((c%2?y:x)+(c<2?-1:1)*weighted/total)*stride;
-                coord=(coord-(c%2?prepared.pad_y:prepared.pad_x))/prepared.scale;
+                coord/=c%2?prepared.scale_y:prepared.scale_x;
                 coord=std::clamp(coord,0.,double(c%2?area.height:area.width));
                 box[c]=(c%2?area.y:area.x)+coord;
             }
@@ -191,6 +181,7 @@ int main(int argc,char **argv) {
             const auto thresholds=person_score_thresholds();
             Boxes all;
             for(int q=0;q<4;++q) {
+                if(thresholds[q]==0.0)continue;
                 int x=q%2?frame.cols/2:0,y=q/2?frame.rows/2:0;
                 cv::Rect rect(x,y,q%2?frame.cols-x:frame.cols/2,q/2?frame.rows-y:frame.rows/2);
                 Boxes current=infer(net,frame,rect,thresholds[q],input_width,input_height);

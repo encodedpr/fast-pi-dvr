@@ -20,6 +20,7 @@
 #include <unistd.h>
 #ifdef _WIN32
 #include <io.h>
+#include <windows.h>
 #define fsync _commit
 #endif
 
@@ -176,13 +177,13 @@ static Settings load_settings(void) {
                 char key[40];
                 snprintf(key, sizeof key, "sensitivity_q%d", quadrant + 1);
                 if (!strcmp(line, key)) {
-                    result.sensitivity[quadrant] = bounded_int(equals, 1, 10, 5);
+                    result.sensitivity[quadrant] = bounded_int(equals, 0, 10, 5);
                     quadrant_set[quadrant] = true;
                     break;
                 }
                 snprintf(key, sizeof key, "person_sensitivity_q%d", quadrant + 1);
                 if (!strcmp(line, key)) {
-                    result.person_sensitivity[quadrant] = bounded_int(equals, 1, 10, 3);
+                    result.person_sensitivity[quadrant] = bounded_int(equals, 0, 10, 3);
                     person_quadrant_set[quadrant] = true;
                     break;
                 }
@@ -273,7 +274,12 @@ static bool save_settings(const Settings *next) {
     if (fflush(file) != 0) ok = false;
     if (ok && fsync(fileno(file)) != 0) ok = false;
     if (fclose(file) != 0) ok = false;
+#ifdef _WIN32
+    /* Match fopen/getenv's filename encoding and replace without deleting first. */
+    if (ok && !MoveFileExA(temporary, path, MOVEFILE_REPLACE_EXISTING)) ok = false;
+#else
     if (ok && rename(temporary, path) != 0) ok = false;
+#endif
     if (!ok) unlink(temporary);
     return ok;
 }
@@ -587,7 +593,8 @@ static void *motion_worker(void *unused) {
                 if (video_motion_jpeg(&detector, jpeg, length, current.sensitivity, detected) == 0) {
                     bool any_motion = false;
                     for (int quadrant = 0; quadrant < 4; ++quadrant) {
-                        if (detected[quadrant]) last_motion[quadrant] = now;
+                        if (current.sensitivity[quadrant] == 0) last_motion[quadrant] = 0.0;
+                        else if (detected[quadrant]) last_motion[quadrant] = now;
                         bool next = last_motion[quadrant] > 0.0 && now - last_motion[quadrant] < 1.0;
                         if (next != quadrant_on[quadrant]) {
                             quadrant_on[quadrant] = next;

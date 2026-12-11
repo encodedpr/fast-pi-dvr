@@ -75,7 +75,7 @@ MotionSettings read_motion_settings() {
         for(int q=0;q<4;q++) if(key=="sensitivity_q"+std::to_string(q+1)) {
             char *end=nullptr;
             long parsed=std::strtol(value.c_str(),&end,10);
-            if(end!=value.c_str() && !*end && parsed>=1 && parsed<=10) {
+            if(end!=value.c_str() && !*end && parsed>=0 && parsed<=10) {
                 settings.sensitivity[q]=static_cast<int>(parsed);
                 quadrant_sensitivity[q]=true;
             }

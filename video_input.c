@@ -186,6 +186,7 @@ void video_motion(VideoMotion *state, const uint8_t *small, uint8_t *mask,
     for(int k=0;k<6;k++) blur_axis(k%2?temp:gray,k%2?gray:temp,k>=3);
     memset(mask,0,sizeof gray);
     if(state->initialized>=2) for(int cam=0;cam<4;cam++) {
+        if(sensitivity && sensitivity[cam]==0) continue;
         uint8_t cells[23*40]={0},prior[23*40]={0};
         int hist[511]={0},previous_hist[511]={0},bright=0;
         int ox=cam%2*160, oy=cam/2*90;

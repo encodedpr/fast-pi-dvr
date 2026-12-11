@@ -1,0 +1,252 @@
+{
+  "format": 1,
+  "algorithm": "sha256",
+  "tree_sha256": "694dbd562110f002a559b6b034f22b5f13353deeece290cf5a96e1041135d44e",
+  "files": [
+    {
+      "path": ".gitattributes",
+      "bytes": 14,
+      "sha256": "a79691a93b46e49ce460c26ef22afcc03d6eca1e63bf2edbc20e96159510f6c9"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 27,
+      "sha256": "ca2635907bb3443d7ded09f2cca77d69f3d541a303ed30ed37d86f8330649488"
+    },
+    {
+      "path": "Makefile.video-compositor",
+      "bytes": 6890,
+      "sha256": "7aac725194eca3bc82680c8cb74295cd19d7bcf0773d9b7f37bc1b8d30948136"
+    },
+    {
+      "path": "README.md",
+      "bytes": 6906,
+      "sha256": "2408d71b79172a49e51934a0e07a410f8f85955b4841bd436a8f5239c9eb24fd"
+    },
+    {
+      "path": "frame_rate.h",
+      "bytes": 716,
+      "sha256": "d33ec278a8f9fbd7a4be749641ff91e644c832ce69c1fea6428af9e4a183c83b"
+    },
+    {
+      "path": "gps_caption.c",
+      "bytes": 9228,
+      "sha256": "89648669e45d03dcfc93dbaf4dcc64a126d0d3aa4770af91d6e9d33ea40ac0b8"
+    },
+    {
+      "path": "gps_caption.h",
+      "bytes": 483,
+      "sha256": "147b8f77f8ec5135075487725a50d24c11cc459b086f54a8276ed7d1fe4ab75f"
+    },
+    {
+      "path": "image_overlay.cpp",
+      "bytes": 22241,
+      "sha256": "bdd4a8f43008563ca5f7962056db2f928e44f447d19cda767a986587a59811f9"
+    },
+    {
+      "path": "image_overlay.h",
+      "bytes": 322,
+      "sha256": "4394545adff5a8fc56f36e43be0cb9aa8f2e8ebd14334d3cf5e887914ad1eaf0"
+    },
+    {
+      "path": "motion_mqtt.c",
+      "bytes": 13577,
+      "sha256": "60f25625f05bff3e3ea01e3fa6bb012c2148e87c63ba270e02b93b297550b626"
+    },
+    {
+      "path": "motion_mqtt.h",
+      "bytes": 2215,
+      "sha256": "b07035feb16460a87ac443d00f07103e7cf094474b87529e72a12b99de8d7bfc"
+    },
+    {
+      "path": "motion_tracker.c",
+      "bytes": 39160,
+      "sha256": "c0e2bdc9f62428afda319acf175b601d4ce4fe5e461190fa45c69d3f048c5f99"
+    },
+    {
+      "path": "mqtt.c",
+      "bytes": 8130,
+      "sha256": "387b889043091e29af1ec4bcfba493cc1b4afbec3a42f83a3c8c4260387079be"
+    },
+    {
+      "path": "mqtt.h",
+      "bytes": 1152,
+      "sha256": "10ed7075cee35973d0ba4bae76139ef7f9ad24ac627deb24794d59404f852434"
+    },
+    {
+      "path": "native_cv.cpp",
+      "bytes": 21774,
+      "sha256": "d4aab7e5664b2bbd3916cf31dbc952151f2ce6ef050e6567a238d8c7370e091e"
+    },
+    {
+      "path": "native_scene.c",
+      "bytes": 110,
+      "sha256": "5721ed33411fb4b67e5a7ce553f218c0583d279b2c01c13c4533b7a90b78113a"
+    },
+    {
+      "path": "native_scene.h",
+      "bytes": 112,
+      "sha256": "3cc517bf0ea76d63ea2ddd8bc41712cd0a7b57b7750c58ebff94aac4e60902c9"
+    },
+    {
+      "path": "person_distance.c",
+      "bytes": 1754,
+      "sha256": "3793e1dde080535b1f56fe4d1f662d0f5fd50fb0224cfb5c5b3f59b0b6449da2"
+    },
+    {
+      "path": "person_distance.h",
+      "bytes": 556,
+      "sha256": "073afc2d6e1d43427ec0ffb67019151ad3ab8558bffa98ea468bce40492cf2a2"
+    },
+    {
+      "path": "person_finder.cpp",
+      "bytes": 10718,
+      "sha256": "6c1e27b0d78bbc9400e072e84732042d63e95b7415185c0f04bcb137f79eb884"
+    },
+    {
+      "path": "person_mqtt.c",
+      "bytes": 18860,
+      "sha256": "a80667f8e3d1583e883ea3e4ebd2ad815a74b492788b249c0b66e6c81cc90208"
+    },
+    {
+      "path": "person_mqtt.h",
+      "bytes": 2380,
+      "sha256": "bdac50379d7b5826eba7f99be61b38bf591c2ec582b6b4e3ebad86d3c1a3426b"
+    },
+    {
+      "path": "terrain_cache.c",
+      "bytes": 748,
+      "sha256": "a2245f5067ee25924ca568ef2d79a1f6ee619b6515874551689e84b8ded2400b"
+    },
+    {
+      "path": "terrain_cache.h",
+      "bytes": 418,
+      "sha256": "04d200cd3455114b341822e757b54883bc420f547c65c2b5991479b5b218b2e6"
+    },
+    {
+      "path": "terrain_mapper.c",
+      "bytes": 7210,
+      "sha256": "20bc7c354807e0dbe153f4a6fef241dc0b396bd4d7c3bb0e93827cad8408daa3"
+    },
+    {
+      "path": "terrain_mapper.h",
+      "bytes": 1670,
+      "sha256": "991566de2e8d6eb243e75daecd1282bc7746db28c160ee9cf5fbe6d6954692f1"
+    },
+    {
+      "path": "terrain_mqtt.c",
+      "bytes": 12115,
+      "sha256": "51d2f7a8030a0d3669201d60acab4add6692be7d55578545e0ad2933b82ea89e"
+    },
+    {
+      "path": "terrain_mqtt.h",
+      "bytes": 1971,
+      "sha256": "27d3341a365c0fca91f56389d8ffe205c814fe0cbae5cb89db248bc92c221c8f"
+    },
+    {
+      "path": "terrain_scene.cpp",
+      "bytes": 6973,
+      "sha256": "e4a3abd4e6209efd152afcae7ac61fb0a476464b455cccb1049773b4c3eaa31a"
+    },
+    {
+      "path": "test_frame_dispatch.c",
+      "bytes": 4306,
+      "sha256": "4329e6efbd813691cfd29122db51cf438ce45267db6e1a87dd6ba1dbf5848990"
+    },
+    {
+      "path": "test_native_scene.c",
+      "bytes": 1005,
+      "sha256": "12fb91db1a01c630f5ea883fc0c0982a9d8682ed233c8d06d2fdf103e1a46ca1"
+    },
+    {
+      "path": "test_security_limits.c",
+      "bytes": 7496,
+      "sha256": "5f6b80aa53efeee8ef2a17cc5a3d82a364528ba559c88a69dcb7949c1c1c300c"
+    },
+    {
+      "path": "test_terrain_demand.c",
+      "bytes": 5020,
+      "sha256": "2bdd4811c08377e5f22d754f16333c7cc2c67f1fa9984947b332fc1ed37ec06a"
+    },
+    {
+      "path": "tests/test_dispatch_portable.c",
+      "bytes": 8823,
+      "sha256": "eabf7469ac61bc3e629ac5731642d29d1276e0eef291f409eedcc9fd1de2b3e0"
+    },
+    {
+      "path": "tests/test_frame_rate.c",
+      "bytes": 964,
+      "sha256": "a4824b77149991d99f7f8acda9db4b499c38ce7ca7944d74198e532511b87769"
+    },
+    {
+      "path": "tests/test_native_fastpaths.cpp",
+      "bytes": 12850,
+      "sha256": "65aba069056bbe83d3a4315de7cbf0647b62ed7b76a633361e1f6c251a780abe"
+    },
+    {
+      "path": "tests/test_native_runtime.py",
+      "bytes": 12870,
+      "sha256": "2a9140195cb9941ba2918aee9e1db37f8f8634b787f55435c4af3fa472cd6aa0"
+    },
+    {
+      "path": "tests/test_people_thresholds.cpp",
+      "bytes": 883,
+      "sha256": "c0d58c30e3e57388ee4c29b95b284218f4e8c20a7ed2d72911d37b04451fb7ee"
+    },
+    {
+      "path": "tests/test_render_profiles.cpp",
+      "bytes": 9144,
+      "sha256": "13fb687a0c881f103ded4b729a63caa340b9a129ffbf3e907e394e73bab5d2fb"
+    },
+    {
+      "path": "tests/test_settings.c",
+      "bytes": 7518,
+      "sha256": "0bf4d2ea2e67b5416e07208e6c1b6d7cdbc25c34ddd6d8446fd7ebe518eca4ec"
+    },
+    {
+      "path": "tests/test_windows_file_replace.c",
+      "bytes": 6106,
+      "sha256": "b8be867fd8a0c6ccc9982305afb2985e38c52ea2695e7018ed3a986f51f27d9c"
+    },
+    {
+      "path": "tests/test_worker_pipes.py",
+      "bytes": 3719,
+      "sha256": "c3df4d7eb742cd91ec71b52ce259276ce23c52101d31165376a8d2ac8b2c5bcc"
+    },
+    {
+      "path": "tools/source_manifest.py",
+      "bytes": 2040,
+      "sha256": "a641d3f11e71552b7c8da5a1ed66933cefa987076c8d709295987b20d02be8bb"
+    },
+    {
+      "path": "video_composer.c",
+      "bytes": 53704,
+      "sha256": "a924c412e1dbe16f81a593cf1e21cdcfe9b56a5d0e643c6a9e7509f7c70caf3b"
+    },
+    {
+      "path": "video_input.c",
+      "bytes": 12413,
+      "sha256": "ac164d0b38c118322900e6a30766c41a9f31864c6b3f15a0ec88820644ee8c0c"
+    },
+    {
+      "path": "video_input.h",
+      "bytes": 3223,
+      "sha256": "133f14f7f4abde01f7e8f5c3765a4ff953f90ad0161a2f9eed28808299c2512b"
+    },
+    {
+      "path": "windows_controls.c",
+      "bytes": 4447,
+      "sha256": "0d86ae4487d6e3b4ac8ab501d5386e8f1814ec0c3d7d9b83b4eaa25defd9eecc"
+    },
+    {
+      "path": "windows_controls.h",
+      "bytes": 156,
+      "sha256": "0573c130de9894077496b88c91e5c8b49857e00d089e2bc3d2513a29dd03e7c7"
+    },
+    {
+      "path": "windows_file_replace.h",
+      "bytes": 1813,
+      "sha256": "379748d2fea79a071ff7ebd8e783fe524cfa22b71a5848c27337a06896bf60b6"
+    }
+  ]
+}

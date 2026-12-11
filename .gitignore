@@ -11,3 +11,7 @@
 # Local runtime configuration may contain broker credentials or private topics.
 /settings.conf
 /people-mqtt.conf
+
+# Local workflow plans and captured tool help are not source inputs.
+/docs/superpowers/plans/
+/vlc-help.txt

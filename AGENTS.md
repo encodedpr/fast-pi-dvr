@@ -5,20 +5,29 @@ Fast PI DVR is the **Video Composer** module: it reads a 1920×1080 MJPEG stream
 ## Build
 
 - Build file is **`Makefile.video-compositor`**, not `Makefile`.
+- The maintained Windows/Linux compositor source is **`native-compositor/`**.
+  Build both platforms from its checked `source-inputs.json`; retained
+  `.build-check/` source snapshots are historical inputs, not editable forks.
+  The root compositor target delegates to this tree. Root worker sources and
+  their existing changes remain preserved as legacy tools during migration.
 - Build only from an **MSYS2 UCRT64** terminal with the UCRT64 binaries on `PATH`:
 
   ```bash
   export PATH=/ucrt64/bin:/usr/bin:$PATH
-  make -f Makefile.video-compositor -j2
+  make -C native-compositor -f Makefile.video-compositor -j2 all check
   ```
 
 - Required UCRT64 packages: GCC/G++, GLib2, OpenCV, libmosquitto, json-c, pkgconf, zlib.
 - **Compiles with `-Wall -Wextra -Werror`** (C: `-std=c17`, C++: `-std=c++17`). Any change must build cleanly or the build breaks.
-- `make clean` removes the `.o` files and the four executables.
+- Common objects and executables are outside the source tree in
+  `.build-check/native-compositor-windows/` or `native-compositor-linux/`.
+  Prefer a fresh `BUILD_DIR`; the common build has no implicit cleanup.
 - `models/*.onnx` are **tracked** in git (not ignored).
 
 ## Layout & ownership
 
+- The following active compositor/worker paths are relative to
+  `native-compositor/`; root-level copies are preserved legacy sources.
 - `video_composer.c` — `main()`. Coordinates capture, workers, rendering, the 8095 stream.
 - `video_input.c` — connects to the separate raw MJPEG service (default `127.0.0.1:8090`).
 - `motion_tracker.c` — motion and people-status workers.
@@ -41,13 +50,16 @@ Workers talk over a small binary protocol on stdin/stdout (subprocess pipes); fr
 
 ## Testing
 
+- The common Makefile's `check` target runs portable native tests. Its `tests/`
+  directory also contains owned HTTP/dispatch fixtures and actual-model binary
+  pipe smoke tests; see `native-compositor/README.md` for platform requirements.
 - `test_person_distance.c` — standalone assertion test for `person_distance.c`. Not wired into the Makefile; build and run it manually (compile with `person_distance.c`, link `-lm`).
-- No CI, pre-commit, or test-runner config exists here.
+- No CI or pre-commit configuration exists here.
 
 ## Gotchas
 
 - `settings.conf` and `people-mqtt.conf` are gitignored (they may hold broker credentials); `.o`, the executables, and `.build-check/` are too.
 - ONNX model input shapes are **fixed**: Fast-SCNN is 960×540, NanoDet is 416×416. Changing a size requires exporting a model for that shape.
 - `person_distance_scale_px_m` (default `1000`) is an approximate monocular estimate, not a real depth measurement — tune it against a person at a known distance.
-- The README references a stale path ("SecurePi Video Composer"); the repo lives at "Fast PI DVR".
-- This shell has no MSYS2/GCC toolchain, so builds and `test_person_distance.c` can't run here — verify those on an MSYS2 UCRT64 host.
+- The repo lives at "Fast PI DVR". PowerShell is the host shell; native Windows
+  compilation uses the installed `C:\msys64` UCRT64 environment, not host GCC.
