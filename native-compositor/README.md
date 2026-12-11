@@ -4,8 +4,9 @@ This directory is the maintained source for both Windows and Linux native
 compositors. Build both platforms from this exact tree and retain its
 `source-inputs.json` with each artifact. Historical trees under `.build-check/`
 are provenance inputs and finished build records, not editable platform forks.
-Root-level legacy worker sources and their dirty work remain preserved during
-migration; the compositor build must point here.
+All root build/check targets now delegate here through a single recursive make.
+Root-level legacy sources remain historical references, outside all build paths.
+The [migration record](../docs/native-migration.md) describes preserved behavior.
 
 The common implementation retains Linux's frame/overlay condition dispatch,
 capture-epoch and clean-source freshness checks, demand-only analytics encodes,
@@ -43,6 +44,14 @@ repository root in that shell:
 export PATH=/ucrt64/bin:/usr/bin:$PATH
 make -C native-compositor -f Makefile.video-compositor -j2 all check
 ```
+
+From the repository root, `make -f Makefile.video-compositor -j2 all check` is
+equivalent. Both paths interpret relative `BUILD_DIR` from this directory and
+forward command-line flags unchanged. Compatibility aliases are `motion-tracker`
+for `encodedpi-motion-tracker`, `check-settings` for `test-settings`, and
+`native-scene` for `test-native-scene`. `clean` deliberately preserves retained
+artifacts; use a fresh output directory. Root object/file targets cannot compile
+the legacy copies through implicit make rules.
 
 Linux builds use the same command with the configured native or cross compiler.
 For encodedpi targets, use the authorized Skynet toolchain/build workflow.
@@ -82,6 +91,10 @@ non-mutating DELETE-access probe specifically confirms a sharing/lock violation.
 Read-only targets and unrelated permission failures receive one attempt.
 Motion and people quadrant sensitivity zero remains an explicit disabled state
 through settings persistence, MQTT parsing and native pixel/model workers.
+The motion worker also clears a recent one-second detection hold on the next
+sample after a quadrant is disabled, preserving legacy behavior. A two-frame
+owned-worker test checks both immediate disable and the enabled hold control.
+The migrated distance-estimator assertions run as `test-person-distance` in `check`.
 The Linux baseline's nonzero thresholds and Pillow-trained detector preprocessing,
 including its rotating distant crop, remain the common implementation.
 
@@ -119,7 +132,7 @@ must set `VIDEO_COMPOSER_PEOPLE_MODEL` and `VIDEO_COMPOSER_SCENE_MODEL` to the
 reviewed existing weights, or package them under the binary directory's `models/`.
 No model download, installation or live worker-path change is part of this build.
 
-The source lineage and Windows build evidence live in
+The preceding source lineage and Windows build evidence live in
 `../.build-check/native-compositor-portable-s3-windows/provenance.json` for this
-reconciliation. Root Makefile delegation and live activation are coordinator
-integration steps.
+reconciliation. This migration changes build entry points and source checks only;
+deployment and live activation are separate operations.

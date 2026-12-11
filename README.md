@@ -13,8 +13,8 @@ Video Composer is one module with separate motion, people, and Terrain Mapper wo
 
 - [`native-compositor/`](native-compositor/README.md) is the maintained portable compositor source for both Windows and Linux. Build artifacts retain the same `source-inputs.json` identity across platforms; versioned `.build-check/` snapshots are provenance and rollback inputs.
 - `native-compositor/video_composer.c` coordinates capture, workers, rendering, and the output stream. Its `video_input.c` connects to the separate raw MJPEG service using GIO streams.
-- Root-level worker sources and existing changes remain available as legacy tools during migration. The root Makefile's compositor target delegates to the common tree; the full common build includes its own model workers and motion service.
-- `motion_tracker.c` runs the motion and people status workers. `motion_mqtt.c`, `terrain_mqtt.c`, and `person_mqtt.c` own each device group's topics and discovery.
+- Every root Makefile build and test target delegates to the common tree in a single recursive build. Root-level C/C++ sources remain historical references; no build target compiles them. See [migration and preserved behavior](docs/native-migration.md).
+- The following filenames are relative to `native-compositor/`: `motion_tracker.c` runs the motion and people status workers. `motion_mqtt.c`, `terrain_mqtt.c`, and `person_mqtt.c` own each device group's topics and discovery.
 - `mqtt.c` owns the single Mosquitto client shared by motion, terrain, and people.
 - `terrain_mapper.c` owns per-quadrant redraw decisions; `terrain_cache.c` stores only the current scene labels and comparison state.
 - `person_finder.cpp` and `terrain_scene.cpp` are separate NanoDet and Fast-SCNN model workers. Their executable names remain `nanodet-people` and `fastscnn-scene`.
@@ -44,6 +44,20 @@ export PATH=/ucrt64/bin:/usr/bin:$PATH
 cd "/c/Users/samch/dev-not-work/Fast PI DVR"
 make -C native-compositor -f Makefile.video-compositor -j2 all check
 ```
+
+The root compatibility entry point is equivalent:
+
+```sh
+make -f Makefile.video-compositor -j2 all check
+```
+
+Both entry points accept the common targets and command-line compiler/linker
+overrides. Relative `BUILD_DIR` values are always relative to `native-compositor/`;
+for example `BUILD_DIR=../.build-check/my-build`. `motion-tracker` aliases the
+`encodedpi-motion-tracker` output, `check-settings` aliases `test-settings`, and
+`native-scene` aliases `test-native-scene`. Direct legacy object targets are
+unsupported; common objects are built in the selected output directory.
+`clean` preserves retained artifacts and recommends a fresh `BUILD_DIR`.
 
 Copy the example settings and People MQTT configuration before starting the runner. The raw stream service must already be running and reachable at its configured host and port.
 

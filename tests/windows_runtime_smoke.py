@@ -27,6 +27,8 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_LOG_BYTES = 1024 * 1024
+BINARIES = ('security-video-native.exe', 'encodedpi-motion-tracker.exe',
+            'nanodet-people.exe', 'fastscnn-scene.exe')
 
 
 def synthetic_jpeg() -> bytes:
@@ -107,7 +109,11 @@ def rendered_jpeg(port: int) -> bytes:
         connection.close()
 
 
-def run(timeout: float, output: Path, ucrt_bin: Path) -> dict:
+def run(timeout: float, output: Path, ucrt_bin: Path, bin_dir: Path) -> dict:
+    # Validate before starting the owned server so a missing build leaks nothing.
+    for name in BINARIES:
+        if not (bin_dir / name).is_file():
+            raise RuntimeError(f"missing common binary: {bin_dir / name}; build all first")
     output.mkdir(parents=True, exist_ok=False)
     jpeg = synthetic_jpeg()
     shutdown = threading.Event()
@@ -162,8 +168,9 @@ def run(timeout: float, output: Path, ucrt_bin: Path) -> dict:
         "VIDEO_COMPOSER_SETTINGS": str(settings_path),
         "VIDEO_COMPOSER_RAW_HOST": "127.0.0.1",
         "VIDEO_COMPOSER_RAW_PORT": str(server.server_address[1]),
-        "VIDEO_COMPOSER_PEOPLE_WORKER": str(ROOT / "nanodet-people.exe"),
-        "VIDEO_COMPOSER_SCENE_WORKER": str(ROOT / "fastscnn-scene.exe"),
+        "VIDEO_COMPOSER_PEOPLE_WORKER": str(bin_dir / "nanodet-people.exe"),
+        "VIDEO_COMPOSER_SCENE_WORKER": str(bin_dir / "fastscnn-scene.exe"),
+        "VIDEO_COMPOSER_TOPICS": str(ROOT / "topics.conf"),
         "VIDEO_COMPOSER_PEOPLE_MODEL": str(ROOT / "models/nanodet-plus-m_416.onnx"),
         "VIDEO_COMPOSER_SCENE_MODEL": str(ROOT / "models/fastscnn.onnx"),
     })
@@ -172,14 +179,14 @@ def run(timeout: float, output: Path, ucrt_bin: Path) -> dict:
     result = {"passed": False, "mqtt_enabled": False,
               "fixture": "synthetic 1920x1080 four-quadrant JPEG",
               "started_utc": datetime.now(timezone.utc).isoformat(),
-              "artifacts": {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-                            for name in ("security-video-native.exe", "motion-tracker.exe",
-                                         "nanodet-people.exe", "fastscnn-scene.exe")}}
+              "binary_directory": str(bin_dir),
+              "artifacts": {name: hashlib.sha256((bin_dir / name).read_bytes()).hexdigest()
+                            for name in BINARIES}}
 
     def launch(name: str, log_name: str) -> subprocess.Popen[bytes]:
         log = (output / log_name).open("wb")
         logs.append(log)
-        process = subprocess.Popen([str(ROOT / name)], cwd=ROOT, env=env,
+        process = subprocess.Popen([str(bin_dir / name)], cwd=output, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                    creationflags=subprocess.CREATE_NO_WINDOW)
         processes.append(process)
@@ -195,13 +202,13 @@ def run(timeout: float, output: Path, ucrt_bin: Path) -> dict:
 
     try:
         launch("security-video-native.exe", "compositor.log")
-        tracker = launch("motion-tracker.exe", "tracker-first.log")
+        tracker = launch("encodedpi-motion-tracker.exe", "tracker-first.log")
         # Both starts must rewrite an existing destination successfully.
         time.sleep(2)
         assert_running()
         stop_owned_process(tracker)
         processes.remove(tracker)
-        launch("motion-tracker.exe", "tracker-restart.log")
+        launch("encodedpi-motion-tracker.exe", "tracker-restart.log")
         time.sleep(2)
         assert_running()
         for name in ("tracker-first.log", "tracker-restart.log"):
@@ -265,6 +272,9 @@ def main() -> int:
                             "windows-runtime-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
                         ))
     parser.add_argument("--ucrt-bin", type=Path, default=Path("C:/msys64/ucrt64/bin"))
+    parser.add_argument("--bin-dir", type=Path, default=Path(os.environ.get(
+        'NATIVE_COMPOSITOR_BIN_DIR', str(ROOT / '.build-check/native-compositor-windows'))),
+                        help="common build output directory; never uses root legacy binaries")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("this smoke test must run on native Windows Python")
@@ -272,7 +282,7 @@ def main() -> int:
         parser.error("--timeout must be greater than zero and at most 300")
     output = args.output.resolve()
     try:
-        result = run(args.timeout, output, args.ucrt_bin.resolve())
+        result = run(args.timeout, output, args.ucrt_bin.resolve(), args.bin_dir.resolve())
     except Exception as error:
         print(f"FAIL: {error}\nEvidence: {output}", file=sys.stderr)
         return 1

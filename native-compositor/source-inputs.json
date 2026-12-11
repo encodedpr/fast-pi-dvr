@@ -1,7 +1,7 @@
 {
   "format": 1,
   "algorithm": "sha256",
-  "tree_sha256": "694dbd562110f002a559b6b034f22b5f13353deeece290cf5a96e1041135d44e",
+  "tree_sha256": "708cd5ff30fd68a79d60e153e2ae50c63f0cbe78247ed16f674c336f1da0adff",
   "files": [
     {
       "path": ".gitattributes",
@@ -15,13 +15,13 @@
     },
     {
       "path": "Makefile.video-compositor",
-      "bytes": 6890,
-      "sha256": "7aac725194eca3bc82680c8cb74295cd19d7bcf0773d9b7f37bc1b8d30948136"
+      "bytes": 7873,
+      "sha256": "b9d1b5beec1c961564ce3491ba2b9c80d3ae6cf193f1d379a40d7eb877283c2c"
     },
     {
       "path": "README.md",
-      "bytes": 6906,
-      "sha256": "2408d71b79172a49e51934a0e07a410f8f85955b4841bd436a8f5239c9eb24fd"
+      "bytes": 7912,
+      "sha256": "8d948df11b00510929f87eddb172b0fe58e50175a78a02c228fa6851707c3e18"
     },
     {
       "path": "frame_rate.h",
@@ -60,8 +60,8 @@
     },
     {
       "path": "motion_tracker.c",
-      "bytes": 39160,
-      "sha256": "c0e2bdc9f62428afda319acf175b601d4ce4fe5e461190fa45c69d3f048c5f99"
+      "bytes": 39258,
+      "sha256": "b6738c8da5c024595714ef5ef80c8fe777c8eb4d55e3d2717e8a0de187125895"
     },
     {
       "path": "mqtt.c",
@@ -179,6 +179,11 @@
       "sha256": "a4824b77149991d99f7f8acda9db4b499c38ce7ca7944d74198e532511b87769"
     },
     {
+      "path": "tests/test_motion_disable.c",
+      "bytes": 5246,
+      "sha256": "2f58d7c52cb3cdf9bda5a2356baa53f3d562ea1f0d7ab77249fae40d0d736e0b"
+    },
+    {
       "path": "tests/test_native_fastpaths.cpp",
       "bytes": 12850,
       "sha256": "65aba069056bbe83d3a4315de7cbf0647b62ed7b76a633361e1f6c251a780abe"
@@ -192,6 +197,11 @@
       "path": "tests/test_people_thresholds.cpp",
       "bytes": 883,
       "sha256": "c0d58c30e3e57388ee4c29b95b284218f4e8c20a7ed2d72911d37b04451fb7ee"
+    },
+    {
+      "path": "tests/test_person_distance.c",
+      "bytes": 1157,
+      "sha256": "2ebae941d786423d59fa6be21d8911a0783e668783cdca5bd118f99597b2f5fa"
     },
     {
       "path": "tests/test_render_profiles.cpp",

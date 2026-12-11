@@ -8,8 +8,9 @@ Fast PI DVR is the **Video Composer** module: it reads a 1920×1080 MJPEG stream
 - The maintained Windows/Linux compositor source is **`native-compositor/`**.
   Build both platforms from its checked `source-inputs.json`; retained
   `.build-check/` source snapshots are historical inputs, not editable forks.
-  The root compositor target delegates to this tree. Root worker sources and
-  their existing changes remain preserved as legacy tools during migration.
+  Every root build/check target delegates to this tree through one recursive
+  make invocation. Root C/C++ files remain historical references and must not
+  be compiled or edited as a second implementation.
 - Build only from an **MSYS2 UCRT64** terminal with the UCRT64 binaries on `PATH`:
 
   ```bash
@@ -27,7 +28,7 @@ Fast PI DVR is the **Video Composer** module: it reads a 1920×1080 MJPEG stream
 ## Layout & ownership
 
 - The following active compositor/worker paths are relative to
-  `native-compositor/`; root-level copies are preserved legacy sources.
+  `native-compositor/`; root-level copies are historical references only.
 - `video_composer.c` — `main()`. Coordinates capture, workers, rendering, the 8095 stream.
 - `video_input.c` — connects to the separate raw MJPEG service (default `127.0.0.1:8090`).
 - `motion_tracker.c` — motion and people-status workers.
@@ -53,7 +54,13 @@ Workers talk over a small binary protocol on stdin/stdout (subprocess pipes); fr
 - The common Makefile's `check` target runs portable native tests. Its `tests/`
   directory also contains owned HTTP/dispatch fixtures and actual-model binary
   pipe smoke tests; see `native-compositor/README.md` for platform requirements.
-- `test_person_distance.c` — standalone assertion test for `person_distance.c`. Not wired into the Makefile; build and run it manually (compile with `person_distance.c`, link `-lm`).
+- Common `check` includes the migrated distance assertions and a synthetic worker
+  regression for immediate sensitivity-zero disable while retaining enabled holds.
+- `python -B tests/test_build_entrypoints.py` checks delegation, parallel goals,
+  flag forwarding, legacy-object rejection and non-destructive `clean` without compiling.
+- Root aliases: `check-settings` -> `test-settings`, `native-scene` ->
+  `test-native-scene`, `motion-tracker` -> `encodedpi-motion-tracker`. Relative
+  `BUILD_DIR` is interpreted from `native-compositor/` on both entry points.
 - No CI or pre-commit configuration exists here.
 
 ## Gotchas

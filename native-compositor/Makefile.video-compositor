@@ -34,6 +34,11 @@ object_paths = $(addprefix $(BUILD_DIR)/,$(1))
 verify-source:
 	$(PYTHON) tools/source_manifest.py --check
 all: security-video-native encodedpi-motion-tracker fastscnn-scene nanodet-people
+.PHONY: check-settings native-scene clean test-person-distance test-motion-disable
+check-settings: test-settings
+native-scene: test-native-scene
+clean:
+	@echo "Retained builds are preserved. Select a fresh BUILD_DIR for a clean build."
 security-video-native: $(BUILD_DIR)/security-video-native$(EXEEXT)
 encodedpi-motion-tracker motion-tracker: $(BUILD_DIR)/encodedpi-motion-tracker$(EXEEXT)
 fastscnn-scene: $(BUILD_DIR)/fastscnn-scene$(EXEEXT)
@@ -54,7 +59,18 @@ $(BUILD_DIR)/fastscnn-scene$(EXEEXT): $(BUILD_DIR)/terrain_scene.o
 $(BUILD_DIR)/nanodet-people$(EXEEXT): $(BUILD_DIR)/person_finder.o
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
 
-check: test-frame-rate test-native-scene test-render-profiles test-settings test-dispatch-portable test-worker-settings test-native-fastpaths
+check: test-frame-rate test-native-scene test-render-profiles test-settings test-dispatch-portable test-worker-settings test-native-fastpaths test-person-distance test-motion-disable
+test-person-distance: $(BUILD_DIR)/test-person-distance$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-person-distance$(EXEEXT): tests/test_person_distance.c person_distance.c person_distance.h | $(BUILD_DIR) verify-source
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" person_distance.c -lm -o "$@"
+
+test-motion-disable: $(BUILD_DIR)/test-motion-disable$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test_motion_disable.o: tests/test_motion_disable.c motion_tracker.c | $(BUILD_DIR) verify-source
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
+$(BUILD_DIR)/test-motion-disable$(EXEEXT): $(BUILD_DIR)/test_motion_disable.o $(call object_paths,$(filter-out motion_tracker.o,$(MOTION_OBJECTS)))
+	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
 test-native-fastpaths: $(BUILD_DIR)/test-native-fastpaths$(EXEEXT)
 	"$<"
 $(BUILD_DIR)/test-native-fastpaths$(EXEEXT): tests/test_native_fastpaths.cpp native_cv.cpp image_overlay.cpp video_input.h image_overlay.h | $(BUILD_DIR) verify-source

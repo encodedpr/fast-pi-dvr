@@ -761,7 +761,8 @@ static void *motion_worker(void *unused) {
                 if (video_motion_jpeg(&detector, jpeg, length, current.sensitivity, detected) == 0) {
                     bool any_motion = false;
                     for (int quadrant = 0; quadrant < 4; ++quadrant) {
-                        if (detected[quadrant]) last_motion[quadrant] = now;
+                        if (current.sensitivity[quadrant] == 0) last_motion[quadrant] = 0.0;
+                        else if (detected[quadrant]) last_motion[quadrant] = now;
                         bool next = last_motion[quadrant] > 0.0 && now - last_motion[quadrant] < 1.0;
                         if (next != quadrant_on[quadrant]) {
                             quadrant_on[quadrant] = next;
