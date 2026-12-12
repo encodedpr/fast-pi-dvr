@@ -1,6 +1,6 @@
 /* Exercise the tracker's real persistence path without starting MQTT or workers. */
 #define main tracker_program_main
-#include "../motion_tracker.c"
+#include "workers/motion/motion_tracker.c"
 #undef main
 
 #include <glib/gstdio.h>

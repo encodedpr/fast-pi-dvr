@@ -1,6 +1,6 @@
 /* Synthetic profiles regression: actual renderer and codecs, no services/devices. */
-#include "video_input.h"
-#include "image_overlay.h"
+#include "sources/video_input.h"
+#include "rendering/image_overlay.h"
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <opencv2/imgcodecs.hpp>
@@ -29,7 +29,7 @@ bool fixture_imencode(const String &extension,InputArray image,std::vector<uchar
 }
 #define imdecode fixture_imdecode
 #define imencode fixture_imencode
-#include "native_cv.cpp"
+#include "rendering/native_cv.cpp"
 #undef imdecode
 #undef imencode
 namespace {

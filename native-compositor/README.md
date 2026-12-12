@@ -5,7 +5,8 @@ compositors. Build both platforms from this exact tree and retain its
 `source-inputs.json` with each artifact. Historical trees under `.build-check/`
 are provenance inputs and finished build records, not editable platform forks.
 All root build/check targets now delegate here through a single recursive make.
-Root-level legacy sources remain historical references, outside all build paths.
+Duplicate root sources, duplicate tests and unused scene compatibility wrappers
+have been removed. Terrain tests call the active terrain-mapper API directly.
 The [migration record](../docs/native-migration.md) describes preserved behavior.
 
 The common implementation retains Linux's frame/overlay condition dispatch,
@@ -34,6 +35,28 @@ return an independent copy of a fully decoded, conventional baseline YCbCr JPEG
 up to 4 MiB, with or without a JFIF APP0 segment. EXIF/ICC/Adobe metadata, comments, unsupported JFIF versions, unusual
 layouts, progressive images, incomplete/trailing streams and larger inputs keep
 the prior decode/re-encode behavior. Other profiles retain their annotation path.
+
+## Module map
+
+| Directory | Responsibility |
+| --- | --- |
+| [core](core/) | Main loop, worker dispatch, HTTP handlers and frame pacing |
+| [sources](sources/) | Raw MJPEG client and shared frame interface |
+| [rendering](rendering/) | OpenCV pixel operations, JPEG profiles and overlays |
+| [workers/motion](workers/motion/) | Motion daemon, settings and detector status |
+| [workers/people](workers/people/) | NanoDet worker and distance estimator |
+| [workers/terrain](workers/terrain/) | Fast-SCNN worker, redraw policy and scene cache |
+| [sensors](sensors/) | GPS caption and freshness handling |
+| [integrations/mqtt](integrations/mqtt/) | Broker client, topic groups and discovery |
+| [platform/windows](platform/windows/) | Windows control and file replacement adapters |
+| [tests](tests/) | Native fixtures and Python runtime checks |
+| [tools](tools/) | Source manifest generation and verification |
+
+Use paths relative to this directory for cross-module includes, such as
+`#include "sources/video_input.h"`. Keep adjacent headers with their implementation.
+Object and dependency files mirror the module paths under `BUILD_DIR`.
+Executables remain directly in `BUILD_DIR`. Choose a fresh directory when
+switching between flat and modular source layouts.
 
 ## Build
 
@@ -95,6 +118,8 @@ The motion worker also clears a recent one-second detection hold on the next
 sample after a quadrant is disabled, preserving legacy behavior. A two-frame
 owned-worker test checks both immediate disable and the enabled hold control.
 The migrated distance-estimator assertions run as `test-person-distance` in `check`.
+The portable HTTP suite also covers all eight profile masks, invalid queries,
+Host rejection and the shared eight-stream budget with normal-close release.
 The Linux baseline's nonzero thresholds and Pillow-trained detector preprocessing,
 including its rotating distant crop, remain the common implementation.
 
@@ -131,6 +156,42 @@ not detection accuracy on camera scenes. Out-of-tree model-worker invocations
 must set `VIDEO_COMPOSER_PEOPLE_MODEL` and `VIDEO_COMPOSER_SCENE_MODEL` to the
 reviewed existing weights, or package them under the binary directory's `models/`.
 No model download, installation or live worker-path change is part of this build.
+
+## Local RGB8 annotation profiles
+
+`GET /analytics?overlays=N&format=rgb8-v1` selects the same annotation profile
+`N=0..7` as the JPEG endpoint. It keeps the existing loopback peer and single
+configured Host requirement. JPEG and RGB subscriptions share the eight-viewer
+profile budget, but have separate demand and latest-frame storage. Inherited
+`/analytics` semantics and existing JPEG requests are unchanged.
+
+An RGB response proves `X-Overlay-Profiles: 1`, advertises
+`X-Overlay-Profile-Formats: jpeg,rgb8-v1`, and identifies
+`X-Overlay-Frame-Format: rgb8-v1`. Each multipart part has type
+`application/x-overlay-rgb8`, exactly 6,220,800 bytes, width 1920, height 1080 and
+stride 5760 in `X-Width`, `X-Height` and `X-Stride`. Pixels are tightly packed,
+top-down RGB8. Consumers must validate the complete contract and bound reads.
+
+RGB-only demand avoids the intermediate profile JPEG85 encode. Its pixels match
+the native annotated image before JPEG encoding; they intentionally retain more
+fidelity than decoding that JPEG85. This does not change final display encoding
+parameters, audio, inference settings or requested annotations. A full stream
+requires about 155.5 MB/s at 25 FPS, so end-to-end CPU, memory, bandwidth and
+fresh-output checks are required before activation.
+
+The adapter retains capture epochs/timestamps, source-age checks and independent
+caller-owned buffers. The server clears stored RGB frames when demand ends or
+capture is lost. `rgb_profile_mask`, `rgb_profile_frames` and
+`rgb_profile_bytes` in `/people-status` describe requested/generated RGB work;
+the latter counters include redraws with unchanged capture timestamps and are
+not delivered FPS or wire bandwidth. HTTP suppresses duplicate timestamps.
+
+`check` includes `test-rgb-profile-pixels` and `test-rgb-profiles-http`. These
+cover all eight pre-JPEG annotation pictures, zero profile JPEG encodes for
+RGB-only demand, simultaneous JPEG/RGB output, allocation independence, invalid
+inputs, framing, strict queries, Host checks, shared admission, first-frame
+freshness, typed demand and disconnect cleanup. The pixel fixture also offers
+`--benchmark-json` for an owned moving-frame JPEG/RGB comparison.
 
 The preceding source lineage and Windows build evidence live in
 `../.build-check/native-compositor-portable-s3-windows/provenance.json` for this

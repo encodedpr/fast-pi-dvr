@@ -15,6 +15,37 @@ GOALS = ('all', 'security-video-native', 'encodedpi-motion-tracker', 'motion-tra
 
 
 class BuildEntrypointTests(unittest.TestCase):
+    def test_native_build_plans_use_module_paths_on_both_platforms(self):
+        # Walk the actual dependency graphs without running a compiler or tests.
+        for platform, extra, expected in (
+                ('Windows_NT', [], 'platform/windows/windows_controls.c'),
+                ('Linux', ['test-frame-dispatch', 'test-terrain-demand', 'test-security-limits'],
+                 'tests/test_frame_dispatch.c')):
+            with self.subTest(platform=platform):
+                plan = subprocess.run(
+                    [MAKE, '-Bn', '-f', 'Makefile.video-compositor', 'all', 'check', *extra,
+                     'OS='+platform, 'BUILD_DIR=../.build-check/layout-plan',
+                     'OPENCV_MAJOR=4', 'PKG_CFLAGS=', 'PKG_LIBS='],
+                    cwd=ROOT, env=self.environment, text=True, stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT, timeout=30)
+                self.assertEqual(plan.returncode, 0, plan.stdout)
+                for path in ('core/video_composer.c', 'sources/video_input.c',
+                             'rendering/native_cv.cpp', 'sensors/gps_caption.c',
+                             'workers/motion/motion_tracker.c', 'workers/people/person_finder.cpp',
+                             'workers/terrain/terrain_scene.cpp', 'integrations/mqtt/mqtt.c',
+                             'tests/test_native_scene.c', expected):
+                    self.assertIn('"'+path+'"', plan.stdout, path)
+                if platform == 'Linux':
+                    self.assertNotIn('windows_controls.c', plan.stdout)
+
+    def test_native_sources_have_one_maintained_location(self):
+        retired = sorted(path.name for path in ROOT.iterdir()
+                         if path.is_file() and path.suffix in ('.c', '.cpp', '.h'))
+        self.assertEqual(retired, [], 'Root native sources duplicate native-compositor: '+str(retired))
+        for relative in ('tests/test_settings.c', 'native-compositor/native_scene.c',
+                         'native-compositor/native_scene.h'):
+            self.assertFalse((ROOT/relative).exists(), relative+' is retired')
+
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory(prefix='native build facade ')
         self.addCleanup(self.temporary.cleanup)

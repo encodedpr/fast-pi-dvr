@@ -1,6 +1,6 @@
 /* Synthetic fast-path contracts. No service, device, or saved camera input. */
-#include "video_input.h"
-#include "image_overlay.h"
+#include "sources/video_input.h"
+#include "rendering/image_overlay.h"
 #include <glib.h>
 #include <glib/gstdio.h>
 #include <opencv2/imgcodecs.hpp>
@@ -23,9 +23,9 @@ bool fixture_imencode(const String &extension,InputArray image,std::vector<uchar
 }
 }
 #define imencode fixture_imencode
-#include "native_cv.cpp"
+#include "rendering/native_cv.cpp"
 #undef imencode
-#include "image_overlay.cpp"
+#include "rendering/image_overlay.cpp"
 namespace {
 std::string folder,settings;
 std::vector<unsigned char> jpeg(bool progressive=false) {

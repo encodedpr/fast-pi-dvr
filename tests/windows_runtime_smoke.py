@@ -150,7 +150,7 @@ def run(timeout: float, output: Path, ucrt_bin: Path, bin_dir: Path) -> dict:
     serving.start()
     overlay_port = free_loopback_port()
     settings_path = output / "settings.conf"
-    settings = (ROOT / "settings.conf.example").read_text(encoding="utf-8")
+    settings = (ROOT / "examples" / "settings.conf.example").read_text(encoding="utf-8")
     changes = {
         "mqtt_enabled": "off", "segmentation_enabled": "on",
         "person_tracker_enabled": "on", "overlay_bind_address": "127.0.0.1",

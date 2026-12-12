@@ -1,4 +1,4 @@
-#include "person_distance.h"
+#include "workers/people/person_distance.h"
 
 #include <assert.h>
 #include <math.h>

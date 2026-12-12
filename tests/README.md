@@ -13,15 +13,16 @@ The root Makefile delegates once for all requested goals, including parallel
 builds. The direct common-directory entry point is equivalent. Relative
 `BUILD_DIR` values are interpreted from `native-compositor/` on both paths;
 `BUILD_DIR=../.build-check/my-build` selects a fresh retained output directory.
-`clean` preserves prior outputs. No build compiles the root historical sources.
+`clean` preserves prior outputs. Retired root source copies are removed.
 
 The common `check` suite includes the original settings replacement/non-ASCII
 and preservation cases, zero-disables/MQTT/pixel checks, renderer/dispatch tests,
 the migrated distance estimator assertions, and immediate motion-disable versus
 enabled-hold regression. See [common checks](../native-compositor/README.md#checks).
 
-The build-entrypoint regression uses a temporary fake common Makefile and never
-compiles, starts services or touches retained build artifacts:
+The build-entrypoint regression uses a temporary Makefile for delegation and
+checks the real Windows and Linux module paths with GNU Make dry runs. It
+never compiles or launches services. The Linux plan does not run Linux tests.
 
 ```powershell
 python -B tests/test_build_entrypoints.py

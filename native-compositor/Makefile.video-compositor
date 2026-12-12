@@ -7,7 +7,7 @@ OPENCV_PKG ?= $(shell pkg-config --exists opencv5 && echo opencv5 || echo opencv
 OPENCV_MAJOR := $(shell pkg-config --modversion $(OPENCV_PKG) | cut -d. -f1)
 PKG_CFLAGS := $(shell pkg-config --cflags gio-2.0 $(OPENCV_PKG) libmosquitto json-c)
 PKG_LIBS := $(shell pkg-config --libs gio-2.0 libmosquitto json-c)
-CPPFLAGS += -I. $(PKG_CFLAGS)
+INCLUDES := -I. $(PKG_CFLAGS)
 CFLAGS += -O2 -Wall -Wextra -Werror -std=c17
 CXXFLAGS += -O2 -Wall -Wextra -Werror -std=c++17
 OPENCV_LIBS := -lopencv_dnn -lopencv_imgcodecs -lopencv_imgproc -lopencv_core
@@ -19,16 +19,23 @@ LDLIBS += $(PKG_LIBS) $(OPENCV_LIBS) -lz -pthread
 ifeq ($(OS),Windows_NT)
 EXEEXT := .exe
 PLATFORM := windows
-WINDOWS_CONTROL_OBJECT := windows_controls.o
+WINDOWS_CONTROL_OBJECT := platform/windows/windows_controls.o
 else
 EXEEXT :=
 PLATFORM := linux
 endif
 BUILD_DIR ?= ../.build-check/native-compositor-$(PLATFORM)
-COMMON_OBJECTS := video_input.o native_cv.o image_overlay.o
-COMPOSITOR_OBJECTS := video_composer.o terrain_mapper.o terrain_cache.o person_distance.o $(COMMON_OBJECTS) gps_caption.o mqtt.o $(WINDOWS_CONTROL_OBJECT)
-MOTION_OBJECTS := motion_tracker.o mqtt.o motion_mqtt.o terrain_mqtt.o person_mqtt.o $(COMMON_OBJECTS)
+STUDIO_BASE_OBJ := $(BUILD_DIR)/rendering/studio_base.o
+RENDER_INPUTS := $(STUDIO_BASE_OBJ) rendering/studio_base.h sources/jpeg_size.h rendering/native_cv.cpp rendering/image_overlay.cpp sources/video_input.h rendering/image_overlay.h
+COMMON_OBJECTS := sources/video_input.o rendering/native_cv.o rendering/image_overlay.o rendering/studio_base.o
+COMPOSITOR_OBJECTS := core/video_composer.o sources/camera_grid.o workers/terrain/terrain_mapper.o \
+    workers/terrain/terrain_cache.o workers/people/person_distance.o $(COMMON_OBJECTS) sensors/gps_caption.o \
+    integrations/mqtt/mqtt.o $(WINDOWS_CONTROL_OBJECT)
+MOTION_OBJECTS := workers/motion/motion_tracker.o integrations/mqtt/mqtt.o \
+    integrations/mqtt/motion_mqtt.o integrations/mqtt/terrain_mqtt.o integrations/mqtt/person_mqtt.o $(COMMON_OBJECTS)
 object_paths = $(addprefix $(BUILD_DIR)/,$(1))
+MOTION_TEST_OBJECTS := $(call object_paths,$(filter-out workers/motion/motion_tracker.o,$(MOTION_OBJECTS)))
+DISPATCH_TEST_OBJECTS := $(call object_paths,$(filter-out core/video_composer.o rendering/native_cv.o sensors/gps_caption.o,$(COMPOSITOR_OBJECTS)))
 
 .PHONY: all security-video-native encodedpi-motion-tracker motion-tracker fastscnn-scene nanodet-people check test-frame-rate test-native-scene test-render-profiles test-frame-dispatch test-terrain-demand test-security-limits test-settings test-dispatch-portable test-worker-settings test-native-fastpaths verify-source
 verify-source:
@@ -47,89 +54,139 @@ nanodet-people: $(BUILD_DIR)/nanodet-people$(EXEEXT)
 $(BUILD_DIR):
 	mkdir -p "$@"
 $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
+	@mkdir -p "$(@D)"
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
 $(BUILD_DIR)/%.o: %.cpp | $(BUILD_DIR) verify-source
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c "$<" -o "$@"
+	@mkdir -p "$(@D)"
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c "$<" -o "$@"
 $(BUILD_DIR)/security-video-native$(EXEEXT): $(call object_paths,$(COMPOSITOR_OBJECTS))
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
 $(BUILD_DIR)/encodedpi-motion-tracker$(EXEEXT): $(call object_paths,$(MOTION_OBJECTS))
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
-$(BUILD_DIR)/fastscnn-scene$(EXEEXT): $(BUILD_DIR)/terrain_scene.o
+$(BUILD_DIR)/fastscnn-scene$(EXEEXT): $(BUILD_DIR)/workers/terrain/terrain_scene.o
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
-$(BUILD_DIR)/nanodet-people$(EXEEXT): $(BUILD_DIR)/person_finder.o
+$(BUILD_DIR)/nanodet-people$(EXEEXT): $(BUILD_DIR)/workers/people/person_finder.o
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
 
-check: test-frame-rate test-native-scene test-render-profiles test-settings test-dispatch-portable test-worker-settings test-native-fastpaths test-person-distance test-motion-disable
+check: test-frame-rate test-native-scene test-render-profiles test-settings test-dispatch-portable test-worker-settings test-native-fastpaths test-person-distance test-motion-disable test-clean-passthrough test-forward-jpeg test-profile-jpeg-cache test-profile-jpeg-stats test-status-metrics test-rgb-profile-pixels test-rgb-profiles-http
+
+# The plan fixture provides its own generic overlay callbacks.
+.PHONY: test-studio-base-plan
+check: test-studio-base-plan
+test-studio-base-plan: $(BUILD_DIR)/test-studio-base-plan$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-studio-base-plan$(EXEEXT): $(BUILD_DIR)/tests/test_studio_base_plan.o $(STUDIO_BASE_OBJ)
+	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
+
+.PHONY: test-rgb-profile-pixels test-rgb-profiles-http
+test-rgb-profile-pixels: $(BUILD_DIR)/test-rgb-profile-pixels$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-rgb-profile-pixels$(EXEEXT): tests/test_rgb_profile_pixels.cpp tests/test_profile_jpeg_cache.cpp $(RENDER_INPUTS) | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) $(LDLIBS) -o "$@"
+test-rgb-profiles-http: $(BUILD_DIR)/test-rgb-profiles-http$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-rgb-profiles-http$(EXEEXT): $(BUILD_DIR)/tests/test_rgb_profiles_http.o $(DISPATCH_TEST_OBJECTS)
+	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS) -lm
+
+.PHONY: test-status-metrics
+test-status-metrics: $(BUILD_DIR)/test-status-metrics$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-status-metrics$(EXEEXT): $(BUILD_DIR)/tests/test_status_metrics.o $(DISPATCH_TEST_OBJECTS)
+	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS) -lm
+
+.PHONY: test-profile-jpeg-stats
+test-profile-jpeg-stats: $(BUILD_DIR)/test-profile-jpeg-stats$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-profile-jpeg-stats$(EXEEXT): tests/test_profile_jpeg_stats.cpp tests/test_profile_jpeg_cache.cpp $(RENDER_INPUTS) | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) $(LDLIBS) -o "$@"
+
+.PHONY: test-profile-jpeg-cache
+test-profile-jpeg-cache: $(BUILD_DIR)/test-profile-jpeg-cache$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-profile-jpeg-cache$(EXEEXT): tests/test_profile_jpeg_cache.cpp $(RENDER_INPUTS) | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) $(LDLIBS) -o "$@"
+
+.PHONY: test-forward-jpeg
+test-forward-jpeg: $(BUILD_DIR)/test-forward-jpeg$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-forward-jpeg$(EXEEXT): tests/test_forward_jpeg.cpp $(RENDER_INPUTS) | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) $(LDLIBS) -o "$@"
+
+.PHONY: test-clean-passthrough
+test-clean-passthrough: $(BUILD_DIR)/test-clean-passthrough$(EXEEXT)
+	"$<"
+$(BUILD_DIR)/test-clean-passthrough$(EXEEXT): tests/test_clean_passthrough.cpp $(RENDER_INPUTS) | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) $(LDLIBS) -o "$@"
 test-person-distance: $(BUILD_DIR)/test-person-distance$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-person-distance$(EXEEXT): tests/test_person_distance.c person_distance.c person_distance.h | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" person_distance.c -lm -o "$@"
+$(BUILD_DIR)/test-person-distance$(EXEEXT): tests/test_person_distance.c workers/people/person_distance.c workers/people/person_distance.h | $(BUILD_DIR) verify-source
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" workers/people/person_distance.c -lm -o "$@"
 
 test-motion-disable: $(BUILD_DIR)/test-motion-disable$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test_motion_disable.o: tests/test_motion_disable.c motion_tracker.c | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
-$(BUILD_DIR)/test-motion-disable$(EXEEXT): $(BUILD_DIR)/test_motion_disable.o $(call object_paths,$(filter-out motion_tracker.o,$(MOTION_OBJECTS)))
+$(BUILD_DIR)/test-motion-disable$(EXEEXT): $(BUILD_DIR)/tests/test_motion_disable.o $(MOTION_TEST_OBJECTS)
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
 test-native-fastpaths: $(BUILD_DIR)/test-native-fastpaths$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-native-fastpaths$(EXEEXT): tests/test_native_fastpaths.cpp native_cv.cpp image_overlay.cpp video_input.h image_overlay.h | $(BUILD_DIR) verify-source
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -fno-builtin-lround $(LDFLAGS) "$<" -Wl,--wrap=lround $(LDLIBS) -o "$@"
+$(BUILD_DIR)/test-native-fastpaths$(EXEEXT): tests/test_native_fastpaths.cpp $(RENDER_INPUTS) | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) -fno-builtin-lround $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) -Wl,--wrap=lround $(LDLIBS) -o "$@"
 test-worker-settings: $(BUILD_DIR)/test-people-thresholds$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-people-thresholds$(EXEEXT): tests/test_people_thresholds.cpp person_finder.cpp | $(BUILD_DIR) verify-source
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(LDLIBS) -o "$@"
+$(BUILD_DIR)/test-people-thresholds$(EXEEXT): tests/test_people_thresholds.cpp workers/people/person_finder.cpp | $(BUILD_DIR) verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(LDLIBS) -o "$@"
 test-dispatch-portable: $(BUILD_DIR)/test-dispatch-portable$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test_dispatch_portable.o: tests/test_dispatch_portable.c video_composer.c frame_rate.h | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
-$(BUILD_DIR)/test-dispatch-portable$(EXEEXT): $(BUILD_DIR)/test_dispatch_portable.o $(call object_paths,$(filter-out video_composer.o native_cv.o gps_caption.o,$(COMPOSITOR_OBJECTS)))
+$(BUILD_DIR)/test-dispatch-portable$(EXEEXT): $(BUILD_DIR)/tests/test_dispatch_portable.o $(DISPATCH_TEST_OBJECTS)
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS) -lm
 test-settings: $(BUILD_DIR)/test-settings$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test_settings.o: tests/test_settings.c motion_tracker.c | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c "$<" -o "$@"
-$(BUILD_DIR)/test-settings$(EXEEXT): $(BUILD_DIR)/test_settings.o $(call object_paths,$(filter-out motion_tracker.o,$(MOTION_OBJECTS)))
+$(BUILD_DIR)/test-settings$(EXEEXT): $(BUILD_DIR)/tests/test_settings.o $(MOTION_TEST_OBJECTS)
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(LDLIBS)
 test-frame-rate: $(BUILD_DIR)/test-frame-rate$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-frame-rate$(EXEEXT): tests/test_frame_rate.c frame_rate.h | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" -lm -o "$@"
+$(BUILD_DIR)/test-frame-rate$(EXEEXT): tests/test_frame_rate.c core/frame_rate.h | $(BUILD_DIR) verify-source
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" -lm -o "$@"
 test-native-scene: $(BUILD_DIR)/test-native-scene$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-native-scene$(EXEEXT): $(BUILD_DIR)/test_native_scene.o $(BUILD_DIR)/terrain_mapper.o
+$(BUILD_DIR)/test-native-scene$(EXEEXT): $(BUILD_DIR)/tests/test_native_scene.o $(BUILD_DIR)/workers/terrain/terrain_mapper.o
 	$(CC) $(LDFLAGS) -o "$@" $^ -lm
 test-render-profiles: $(BUILD_DIR)/test-render-profiles$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-render-profiles$(EXEEXT): tests/test_render_profiles.cpp native_cv.cpp video_input.h $(BUILD_DIR)/image_overlay.o | verify-source
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(BUILD_DIR)/image_overlay.o $(LDLIBS) -o "$@"
+$(BUILD_DIR)/test-render-profiles$(EXEEXT): tests/test_render_profiles.cpp $(RENDER_INPUTS) $(BUILD_DIR)/rendering/image_overlay.o | verify-source
+	$(CXX) $(INCLUDES) $(CPPFLAGS) $(CXXFLAGS) $(LDFLAGS) "$<" $(STUDIO_BASE_OBJ) $(BUILD_DIR)/rendering/image_overlay.o $(LDLIBS) -o "$@"
 
-# These retained fixtures exercise Linux sockets and owned Linux worker lifecycle.
-# The runtime and renderer themselves use the same sources on both platforms.
 ifeq ($(OS),Windows_NT)
 .PHONY: test-windows-file-replace
 check: test-windows-file-replace
 test-windows-file-replace: $(BUILD_DIR)/test-windows-file-replace$(EXEEXT)
 	"$<"
-$(BUILD_DIR)/test-windows-file-replace$(EXEEXT): tests/test_windows_file_replace.c windows_controls.c windows_controls.h windows_file_replace.h | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" $(PKG_LIBS) -o "$@"
-endif
-ifneq ($(OS),Windows_NT)
+$(BUILD_DIR)/test-windows-file-replace$(EXEEXT): tests/test_windows_file_replace.c platform/windows/windows_controls.c platform/windows/windows_controls.h platform/windows/windows_file_replace.h | $(BUILD_DIR) verify-source
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) "$<" $(PKG_LIBS) -o "$@"
+else
+# Linux socket fixtures include the coordinator directly, without an object .d file.
+COMPOSER_TEST_INPUTS := core/video_composer.c core/frame_rate.h sources/video_input.h sources/camera_grid.h rendering/studio_base.h \
+    sensors/gps_caption.h rendering/image_overlay.h workers/people/person_distance.h \
+    workers/terrain/terrain_mapper.h workers/terrain/terrain_cache.h
 LINUX_TEST_FLAGS := -ffunction-sections -fdata-sections
-LINUX_TEST_LINK := -Wl,--gc-sections
+# The coordinator calls the C++ overlay and Studio implementations even when
+# tests provide a fake renderer. Compile the fixtures as C and link both objects.
+LINUX_OVERLAY_OBJECTS := $(STUDIO_BASE_OBJ) $(BUILD_DIR)/rendering/image_overlay.o
+LINUX_TEST_LINK := -Wl,--gc-sections $(LINUX_OVERLAY_OBJECTS) -lstdc++
 test-frame-dispatch: $(BUILD_DIR)/test-frame-dispatch
 	"$<"
-$(BUILD_DIR)/test-frame-dispatch: test_frame_dispatch.c video_composer.c frame_rate.h | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINUX_TEST_FLAGS) "$<" $(LDFLAGS) $(LINUX_TEST_LINK) $(LDLIBS) -lm -o "$@"
+$(BUILD_DIR)/test-frame-dispatch: tests/test_frame_dispatch.c tests/dispatch_base_fixture.h $(COMPOSER_TEST_INPUTS) $(LINUX_OVERLAY_OBJECTS) | $(BUILD_DIR) verify-source
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $(LINUX_TEST_FLAGS) "$<" $(LDFLAGS) $(LINUX_TEST_LINK) $(LDLIBS) -lm -o "$@"
 test-terrain-demand: $(BUILD_DIR)/test-terrain-demand
 	"$<"
-$(BUILD_DIR)/test-terrain-demand: test_terrain_demand.c video_composer.c frame_rate.h terrain_mapper.c terrain_cache.c | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINUX_TEST_FLAGS) "$<" terrain_mapper.c terrain_cache.c $(LDFLAGS) $(LINUX_TEST_LINK) $(LDLIBS) -lm -o "$@"
+$(BUILD_DIR)/test-terrain-demand: tests/test_terrain_demand.c $(COMPOSER_TEST_INPUTS) $(LINUX_OVERLAY_OBJECTS) workers/terrain/terrain_mapper.c workers/terrain/terrain_cache.c | $(BUILD_DIR) verify-source
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $(LINUX_TEST_FLAGS) "$<" workers/terrain/terrain_mapper.c workers/terrain/terrain_cache.c $(LDFLAGS) $(LINUX_TEST_LINK) $(LDLIBS) -lm -o "$@"
 test-security-limits: $(BUILD_DIR)/test-security-limits
 	"$<"
-$(BUILD_DIR)/test-security-limits: test_security_limits.c video_composer.c video_input.c frame_rate.h | $(BUILD_DIR) verify-source
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LINUX_TEST_FLAGS) "$<" $(LDFLAGS) $(LINUX_TEST_LINK) $(LDLIBS) -lm -o "$@"
+$(BUILD_DIR)/test-security-limits: tests/test_security_limits.c $(COMPOSER_TEST_INPUTS) $(LINUX_OVERLAY_OBJECTS) sources/video_input.c | $(BUILD_DIR) verify-source
+	$(CC) $(INCLUDES) $(CPPFLAGS) $(CFLAGS) $(LINUX_TEST_FLAGS) "$<" $(LDFLAGS) $(LINUX_TEST_LINK) $(LDLIBS) -lm -o "$@"
 endif
 
 # Never clean shared source/predecessor trees implicitly. Use a fresh BUILD_DIR.
--include $(wildcard $(BUILD_DIR)/*.d)
+# Mirror module directories under BUILD_DIR. Ignore dependency files from older layouts.
+NATIVE_OBJECTS := $(sort $(COMPOSITOR_OBJECTS) $(MOTION_OBJECTS) workers/people/person_finder.o workers/terrain/terrain_scene.o)
+-include $(call object_paths,$(NATIVE_OBJECTS:.o=.d)) $(wildcard $(BUILD_DIR)/tests/*.d)

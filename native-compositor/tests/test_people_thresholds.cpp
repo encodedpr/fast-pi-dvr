@@ -1,6 +1,6 @@
 /* Threshold configuration without opening a model, broker or media source. */
 #define main nanodet_worker_program_main
-#include "person_finder.cpp"
+#include "workers/people/person_finder.cpp"
 #undef main
 #include <glib.h>
 #include <glib/gstdio.h>

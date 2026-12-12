@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "checkpoint_ref": "checkpoint/encodedpi-pre-rewrite-20261212T162811Z",
+  "tag": "encodedpi-pre-rewrite-20261212T162811Z",
+  "purpose": "Recover the verified encodedpi installation before the DVR architecture rewrite",
+  "native_source_tree_sha256": "940f6a65fe4e7f0a99b24e83a0897de5c90d45e2a9779989983a2bb708d7ba59",
+  "studio_source_tree_sha256": "fc746c7ada62f4ee150a9b95add6125b42bd0cf8f5655b48fd0bc3a69e927805",
+  "provider_inputs": [
+    {
+      "path": "Makefile.composite-dvr",
+      "bytes": 1139,
+      "sha256": "b64f5e2f80e32be06b80f0275fa33717b29861c9ad35aee229d59f4f9395a9f3"
+    },
+    {
+      "path": "providers/composite-dvr/provider.cpp",
+      "bytes": 7964,
+      "sha256": "c4b7eb1c07c73946e18d3dbb55f8360d75af69f3fd4afbd81bbb697b6cd9fb1d"
+    },
+    {
+      "path": "providers/composite-dvr/quadrants.hpp",
+      "bytes": 1105,
+      "sha256": "e21da4f6f8e9f541e2d72e1fa3be9f486abc1b22c2634f71617803bb10730556"
+    }
+  ],
+  "artifacts": {
+    "composite-dvr": "bfcdc32d2a1518416c5f2848ff488663ca0742f6d22f1e6744a5c928c7ebcacd",
+    "encodedpi-motion-tracker": "e622720c630a66ff78e270364ed739d4ae8b661f1b13c6d570e7132ff9080b49",
+    "fastscnn-scene": "20c27fe34ae43d2846b2536b2446cc1db423865c25eeddffec290642cab2a224",
+    "nanodet-people": "3be94f396ea27200ffdbf95cbfebbdb6632e7f3f93e96a74240fcdddd0255742",
+    "security-video-native": "dc9cb754284edefbb24e6b0fe6c7a9ff10cc5cf6f83a5063cfe4c0dff686a541"
+  },
+  "runtime": {
+    "native_base": false,
+    "native_rgb": false,
+    "async_composition": false,
+    "composer_input": "existing single-feed",
+    "provider": "four independent loopback quadrant feeds; installed idle"
+  },
+  "validation": {
+    "target_native_executables": 20,
+    "target_native_runtime": 11,
+    "target_four_input_regressions": 4,
+    "local_studio_passed": 892,
+    "local_studio_skipped": 12,
+    "studio_ui_passed": 128,
+    "target_studio_passed": 482
+  },
+  "limits": [
+    "Native-base integration remains unfinished and disabled.",
+    "This is not a claim of 25 fresh composed frames per second.",
+    "New web, registry and Docker architecture work is excluded."
+  ],
+  "restoration": "Use git archive for byte-exact extraction. Existing text attributes could normalize two CRLF files during ordinary checkout; verify the retained source manifests before rebuilding."
+}

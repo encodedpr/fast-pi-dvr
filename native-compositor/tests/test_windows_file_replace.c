@@ -12,7 +12,7 @@ static BOOL WINAPI observed_replace(LPCSTR from,LPCSTR to,DWORD flags) {
     return result;
 }
 #define MoveFileExA observed_replace
-#include "windows_controls.c"
+#include "platform/windows/windows_controls.c"
 #undef MoveFileExA
 typedef struct {char *folder,*path,*temporary;} Fixture;
 static void setup(Fixture *fixture,gconstpointer unused) {

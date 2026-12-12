@@ -13,7 +13,7 @@ static int fixture_clock_gettime(clockid_t clock_id, struct timespec *value);
 #define motion_mqtt_publish_state fixture_publish_state
 #define motion_mqtt_publish_quadrant fixture_publish_quadrant
 #define main tracker_program_main
-#include "../motion_tracker.c"
+#include "workers/motion/motion_tracker.c"
 #undef main
 #undef clock_gettime
 #undef video_input_open_raw

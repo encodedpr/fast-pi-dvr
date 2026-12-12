@@ -1,5 +1,5 @@
 """One portable native executable, owned loopback camera/settings, no real devices."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import base64
 import hashlib
@@ -120,10 +120,25 @@ class Runtime:
         finally: connection.close()
 
     @contextmanager
-    def frames(self, path='/'):
+    def response(self, path, headers=None):
         connection = http.client.HTTPConnection('127.0.0.1', self.port, timeout=4)
+        response = None
         try:
-            connection.request('GET', path);response = connection.getresponse()
+            connection.request('GET', path, headers=headers or {})
+            response = connection.getresponse()
+            yield response
+        finally:
+            if response is not None: response.close()
+            connection.close()
+
+    def status(self, path, headers=None):
+        # Successful MJPEG bodies never finish; inspect headers without reading them.
+        with self.response(path, headers) as response:
+            return response.status, dict(response.getheaders())
+
+    @contextmanager
+    def frames(self, path='/'):
+        with self.response(path) as response:
             if response.status != 200: raise AssertionError('Expected owned stream HTTP200, got '+str(response.status))
             def read():
                 for _ in range(64):
@@ -138,7 +153,6 @@ class Runtime:
                 if len(data)!=size: raise AssertionError('Partial owned frame')
                 return data
             yield read
-        finally: connection.close()
 
     def pixel(self, path, at):
         with self.frames(path) as read, Image.open(io.BytesIO(read())) as image:
@@ -146,6 +160,10 @@ class Runtime:
 
 
 class NativeRuntimeTests(unittest.TestCase):
+    def test_unfinished_native_base_endpoint_is_disabled_by_default(self):
+        with Runtime() as runtime:
+            self.assertEqual(runtime.api('GET', '/studio-base')[0], 404)
+
     def test_bare_422_baseline_profile_preserves_owned_jpeg_bytes(self):
         with Runtime(input_fps=20,bare_baseline=True) as runtime:
             sof=runtime.raw_jpeg.index(b'\xff\xc0')
@@ -166,9 +184,58 @@ class NativeRuntimeTests(unittest.TestCase):
             if os.name == 'nt':
                 # Linux forwards successful controls to its separately owned
                 # motion daemon; this isolated fixture never contacts that daemon.
-                self.assertEqual(runtime.api('GET','/controls')[0],200)
+                status, controls, _ = runtime.api('GET','/controls')
+                self.assertEqual(status,200)
+                self.assertEqual(controls,{'motion_contours':False,'terrain_overlay':False,'person_overlay':False})
                 self.assertEqual(runtime.api('POST','/controls',{'id':'motion_contours','enabled':True})[0],200)
                 self.assertIn('motion_overlay_enabled=on',runtime.settings.read_text())
+                self.assertIn('mqtt_enabled=off',runtime.settings.read_text())
+                self.assertEqual(runtime.api('POST','/controls',{'id':'motion_contours','enabled':False})[0],200)
+                self.assertFalse(runtime.api('GET','/controls')[1]['motion_contours'])
+                self.assertIn('motion_overlay_enabled=off',runtime.settings.read_text())
+                self.assertIn('mqtt_enabled=off',runtime.settings.read_text())
+
+    def test_all_bounded_profiles_advertise_support_without_settings_changes(self):
+        with Runtime(input_fps=20) as runtime:
+            self.assertGreater(min(runtime.pixel('/analytics',(100,100))),220)
+            before = runtime.settings.read_bytes()
+            for profile in range(8):
+                with self.subTest(profile=profile):
+                    status, headers = runtime.status('/analytics?overlays='+str(profile))
+                    self.assertEqual(status,200)
+                    self.assertEqual(headers.get('X-Overlay-Profiles'),'1')
+                    self.assertIn('multipart/x-mixed-replace',headers.get('Content-Type',''))
+            self.assertEqual(runtime.settings.read_bytes(),before)
+
+    def test_bad_profile_requests_are_rejected_without_settings_changes(self):
+        with Runtime(input_fps=20) as runtime:
+            before = runtime.settings.read_bytes()
+            for query in ('overlays=', 'overlays=-1', 'overlays=8', 'overlays=00',
+                          'overlays=1&extra=x', 'overlays=1&overlays=2', 'x=1', 'overlays=1x'):
+                with self.subTest(query=query):
+                    self.assertEqual(runtime.status('/analytics?'+query)[0],400)
+            self.assertEqual(runtime.settings.read_bytes(),before)
+
+    def test_profile_requires_loopback_host_without_settings_changes(self):
+        with Runtime(input_fps=20) as runtime:
+            before = runtime.settings.read_bytes()
+            self.assertEqual(runtime.status('/analytics?overlays=0',{'Host':'external.invalid'})[0],403)
+            self.assertEqual(runtime.settings.read_bytes(),before)
+
+    def test_profiles_share_a_bounded_stream_budget_and_release_closed_slots(self):
+        with Runtime(input_fps=20) as runtime:
+            self.assertGreater(min(runtime.pixel('/analytics',(100,100))),220)
+            with ExitStack() as streams:
+                for _ in range(8):
+                    response = streams.enter_context(runtime.response('/analytics?overlays=0'))
+                    self.assertEqual(response.status,200)
+                    self.assertEqual(response.getheader('X-Overlay-Profiles'),'1')
+                self.assertEqual(runtime.status('/analytics?overlays=7')[0],503)
+            deadline = time.monotonic()+5
+            while time.monotonic()<deadline:
+                if runtime.status('/analytics?overlays=0')[0] == 200: break
+                time.sleep(.05)
+            else: self.fail('Closed profile streams did not release their budget')
 
     def test_shared_jpeg_codec_and_png_alpha_keep_analytics_clean(self):
         with Runtime(input_fps=20) as runtime:

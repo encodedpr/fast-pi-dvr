@@ -17,14 +17,18 @@ static GIOCondition fixture_conditions(GSocket *socket,GIOCondition requested) {
 }
 #define g_socket_condition_check fixture_conditions
 #define main compositor_service_main
-#include "video_composer.c"
+#include "core/video_composer.c"
 #undef main
+#include "dispatch_base_fixture.h"
 #undef g_socket_condition_check
 
 static gint render_calls;
 void *video_renderer_new(void) { return (void*)1; }
 void video_renderer_caption(void *p,const char *s) { (void)p;(void)s; }
 void video_renderer_reset(void *p) { (void)p; }
+void video_renderer_profile_jpeg_stats(void *p,VideoProfileJpegStats *out) {
+    (void)p;if(out)*out=(VideoProfileJpegStats){0};
+}
 void gps_caption_text(char *text,size_t cap) { if(cap)text[0]=0; }
 void gps_caption_start(bool enabled) { (void)enabled; }
 int video_scene_views(const unsigned char *jpeg,size_t len,const unsigned char *direct,
@@ -45,6 +49,17 @@ int video_render_profiles(void *p,const unsigned char *jpg,size_t len,
     g_atomic_int_inc(&render_calls);return 0;
 }
 typedef struct { GSocketConnection *server,*client; } Pair;
+int video_render_profiles_rgb(void *p,const unsigned char *jpg,size_t len,
+                          const unsigned char *classes,uint64_t gen,const double *found,
+                          size_t count,unsigned char **out,size_t *outlen,
+                          unsigned char **clean,size_t *cleanlen,unsigned requested,
+                          unsigned char **variants,size_t *variant_lens,
+                          unsigned rgb_requested,unsigned char **rgb_variants,size_t *rgb_lens) {
+    (void)rgb_requested;
+    if(rgb_variants)for(unsigned i=0;i<8;i++){rgb_variants[i]=NULL;rgb_lens[i]=0;}
+    return video_render_profiles(p,jpg,len,classes,gen,found,count,out,outlen,
+        clean,cleanlen,requested,variants,variant_lens);
+}
 static Pair pair(void) {
     GSocketListener *listener=g_socket_listener_new();GError *error=NULL;
     GInetAddress *ip=g_inet_address_new_loopback(G_SOCKET_FAMILY_IPV4);
@@ -148,7 +163,10 @@ static void bounded_pacing(void) {
     start=now();pace(start+.02);double elapsed=now()-start;
     g_assert_cmpfloat(elapsed,>=,.015);g_assert_cmpfloat(elapsed,<,.3);
 }
-int main(int argc,char **argv) {
+#ifndef PORTABLE_DISPATCH_FIXTURE_MAIN
+#define PORTABLE_DISPATCH_FIXTURE_MAIN main
+#endif
+int PORTABLE_DISPATCH_FIXTURE_MAIN(int argc,char **argv) {
     g_test_init(&argc,&argv,NULL);
 #ifdef G_OS_WIN32
     const bool windows=true;
